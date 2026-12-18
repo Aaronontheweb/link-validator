@@ -1,3 +1,8 @@
+#### 0.5.2 December 18th 2026 ####
+
+**Updates:**
+- **Akka.NET 1.6.0-beta10** - Upgraded Akka, Akka.TestKit, and Akka.TestKit.Xunit2 to 1.6.0-beta10
+
 #### 0.5.1 October 3rd 2026 ####
 
 **Bug Fixes:**
