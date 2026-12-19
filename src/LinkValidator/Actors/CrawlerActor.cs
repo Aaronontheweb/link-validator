@@ -44,8 +44,6 @@ public sealed class CrawlerActor : UntypedActor, IWithStash
     private readonly CrawlConfiguration _crawlConfiguration;
     private readonly IActorRef _coordinator;
     private readonly HttpClient _httpClient;
-    private readonly Random _random = new();
-
     private int _inflightRequests = 0;
 
     public CrawlerActor(CrawlConfiguration crawlConfiguration, IActorRef coordinator)
@@ -73,18 +71,23 @@ public sealed class CrawlerActor : UntypedActor, IWithStash
         {
             case CrawlUrl crawlUrl:
                 HandleCrawlUrl(crawlUrl);
-
-                // switch behaviors to "waiting" if we've hit our max inflight requests
-                if (_inflightRequests == _crawlConfiguration.MaxInflightRequests)
-                    Become(TooBusy);
+                BecomeTooBusyIfAtLimit();
                 break;
             case ICrawlResult pageCrawled:
                 HandleCrawlResult(pageCrawled);
                 break;
             case RetryExternalRequest retryRequest:
                 HandleRetryExternalRequest(retryRequest);
+                BecomeTooBusyIfAtLimit();
                 break;
         }
+    }
+
+    private void BecomeTooBusyIfAtLimit()
+    {
+        // switch behaviors to "waiting" if we've hit our max inflight requests
+        if (_inflightRequests >= _crawlConfiguration.MaxInflightRequests)
+            Become(TooBusy);
     }
 
     private void TooBusy(object message)
@@ -92,17 +95,16 @@ public sealed class CrawlerActor : UntypedActor, IWithStash
         switch (message)
         {
             case CrawlUrl:
-                // too many in-flight requests right now
+            case RetryExternalRequest:
+                // too many in-flight requests right now - a retry starts a new request too,
+                // so it waits for a free slot just like a new URL does
                 Stash.Stash();
                 break;
             case ICrawlResult pageCrawled:
                 HandleCrawlResult(pageCrawled);
-                // switch behaviors back and unstash one message
-                Stash.Unstash();
+                // switch behaviors back; anything that still doesn't fit gets stashed again
+                Stash.UnstashAll();
                 Become(OnReceive);
-                break;
-            case RetryExternalRequest retryRequest:
-                HandleRetryExternalRequest(retryRequest);
                 break;
         }
     }
@@ -124,6 +126,7 @@ public sealed class CrawlerActor : UntypedActor, IWithStash
 
         _log.Info("Retrying external request for {0} (attempt {1})", retryRequest.Url, retryRequest.RetryCount);
         
+        _inflightRequests++;
         CrawlExternalPage(retryRequest.Url, retryRequest.RetryCount).PipeTo(Self, Self, result => result);
     }
 
@@ -266,7 +269,8 @@ public sealed class CrawlerActor : UntypedActor, IWithStash
     {
         // Add ±25% jitter to prevent thundering herd
         var jitterRange = baseDelay.TotalMilliseconds * 0.25;
-        var jitterMs = _random.NextDouble() * jitterRange * 2 - jitterRange; // -25% to +25%
+        // Random.Shared, because this runs inside async continuations, off the actor's thread
+        var jitterMs = Random.Shared.NextDouble() * jitterRange * 2 - jitterRange; // -25% to +25%
         var jitteredMs = Math.Max(100, baseDelay.TotalMilliseconds + jitterMs); // Minimum 100ms
         
         return TimeSpan.FromMilliseconds(jitteredMs);
