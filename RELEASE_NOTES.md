@@ -1,3 +1,10 @@
+#### 0.5.3 December 22nd 2026 ####
+
+**Bug Fixes:**
+- **Retried requests now count against the crawler's concurrency limit** - A retried external request (after a 429 or timeout) was counted when it finished but not when it started, so the in-flight counter drifted low after every retry and the crawler could exceed its concurrency cap ([#208](https://github.com/Aaronontheweb/link-validator/pull/208))
+  - Retries now wait for a free slot when the crawler is at its limit, just like a new URL
+  - Retry jitter now uses a thread-safe random source
+
 #### 0.5.2 December 18th 2026 ####
 
 **Updates:**
