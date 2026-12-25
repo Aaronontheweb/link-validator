@@ -12,23 +12,42 @@ namespace LinkValidator.Util;
 
 public static class ParseHelpers
 {
-    public static IReadOnlyList<(AbsoluteUri uri, LinkType type)> ParseLinks(string html, AbsoluteUri baseUrl)
+    /// <summary>
+    /// Extracts the links from a page.
+    /// </summary>
+    /// <param name="html">The page's HTML.</param>
+    /// <param name="baseUrl">The URL relative links are resolved against (the crawler passes the page's directory).</param>
+    /// <param name="pageUrl">
+    /// The page itself. Links that only carry a fragment or a query (<c>#install</c>, <c>?tab=cli</c>)
+    /// point at this page, not at <paramref name="baseUrl"/>. Defaults to <paramref name="baseUrl"/>.
+    /// </param>
+    public static IReadOnlyList<(AbsoluteUri uri, LinkType type)> ParseLinks(string html, AbsoluteUri baseUrl,
+        AbsoluteUri? pageUrl = null)
     {
         var doc = new HtmlDocument();
         doc.LoadHtml(html);
+        var page = pageUrl ?? baseUrl;
 
         IReadOnlyList<(AbsoluteUri uri, LinkType type)> links = doc.DocumentNode
             .SelectNodes("//a[@href]")?
             .Where(node => !IsLinkIgnored(node))
             .Select(node => node.GetAttributeValue("href", ""))
             .Where(href => !string.IsNullOrEmpty(href) && CanMakeAbsoluteHttpUri(baseUrl, href))
-            .Select(x => ToAbsoluteUri(baseUrl, x))
+            .Select(x => IsSamePageReference(x) ? ResolveAgainstPage(page, x) : ToAbsoluteUri(baseUrl, x))
             .Select(x => (x, AbsoluteUriIsInDomain(baseUrl, x) ? LinkType.Internal : LinkType.External))
             .Distinct() // filter duplicates - we're counting urls, not individual links
             .ToArray() ?? [];
         return links;
     }
     
+    /// <summary>
+    /// A fragment-only or query-only reference keeps the current document's path (RFC 3986, section 5.2.2).
+    /// </summary>
+    private static bool IsSamePageReference(string href) => href[0] is '#' or '?';
+
+    private static AbsoluteUri ResolveAgainstPage(AbsoluteUri page, string href) =>
+        new(RemoveFragment(new Uri(page.Value, href)));
+
     private static bool IsLinkIgnored(HtmlNode linkNode)
     {
         // Check if link is within an ignore block

@@ -171,7 +171,7 @@ public sealed class CrawlerActor : UntypedActor, IWithStash
                      * in order to do that. Preserving the current URL allows us to do that.
                      */
                     var processingUri = UriHelpers.GetDirectoryPath(msg.Url);
-                    var links = ParseLinks(html, processingUri);
+                    var links = ParseLinks(html, processingUri, msg.Url);
                     
                     var internalLinks = links.Where(c => c.type == LinkType.Internal).Select(c => c.uri).ToImmutableArray();
                     var externalLinks = links.Where(c => c.type == LinkType.External).Select(c => c.uri).ToImmutableArray();
