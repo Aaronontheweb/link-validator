@@ -133,7 +133,7 @@ jobs:
         }
 
     - name: Create Release
-      uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64
+      uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3
       with:
         name: ${{ steps.version.outputs.version }}
         body_path: RELEASE_NOTES_LATEST.md
