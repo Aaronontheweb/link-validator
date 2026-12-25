@@ -826,4 +826,50 @@ public class ParseHelperSpecs
         Assert.Contains((new AbsoluteUri(new Uri("http://example.com/about")), LinkType.Internal), uris);
         Assert.Contains((new AbsoluteUri(new Uri("http://example.com/contact")), LinkType.Internal), uris);
     }
+
+    private const string SamePageLinksHtml = """
+                                             <html>
+                                                 <body>
+                                                     <a href="#install">Install</a>
+                                                     <a href="#">Back to top</a>
+                                                     <a href="?tab=cli">CLI tab</a>
+                                                     <a href="sibling.html#usage">Sibling</a>
+                                                 </body>
+                                             </html>
+                                             """;
+
+    [Fact]
+    public void ParseHelper_should_resolve_fragment_and_query_only_links_against_the_page()
+    {
+        // Arrange: the crawler resolves relative links against the page's directory,
+        // so it passes the page itself for links that only change the fragment or query.
+        var page = new AbsoluteUri(new Uri("http://example.com/docs/guide.html"));
+        var directory = UriHelpers.GetDirectoryPath(page);
+
+        // Act
+        var uris = ParseHelpers.ParseLinks(SamePageLinksHtml, directory, page);
+
+        // Assert
+        Assert.Equal(3, uris.Count);
+        Assert.Contains((new AbsoluteUri(new Uri("http://example.com/docs/guide.html")), LinkType.Internal), uris);
+        Assert.Contains((new AbsoluteUri(new Uri("http://example.com/docs/guide.html?tab=cli")), LinkType.Internal), uris);
+        Assert.Contains((new AbsoluteUri(new Uri("http://example.com/docs/sibling.html")), LinkType.Internal), uris);
+        Assert.DoesNotContain((new AbsoluteUri(new Uri("http://example.com/docs/")), LinkType.Internal), uris);
+    }
+
+    [Fact]
+    public void ParseHelper_should_resolve_fragment_only_links_against_an_extensionless_page()
+    {
+        // Arrange
+        var page = new AbsoluteUri(new Uri("http://example.com/docs/guide"));
+        var directory = UriHelpers.GetDirectoryPath(page);
+
+        // Act
+        var uris = ParseHelpers.ParseLinks(SamePageLinksHtml, directory, page);
+
+        // Assert
+        Assert.Contains((new AbsoluteUri(new Uri("http://example.com/docs/guide")), LinkType.Internal), uris);
+        Assert.Contains((new AbsoluteUri(new Uri("http://example.com/docs/guide?tab=cli")), LinkType.Internal), uris);
+        Assert.DoesNotContain((new AbsoluteUri(new Uri("http://example.com/docs/guide/")), LinkType.Internal), uris);
+    }
 }
