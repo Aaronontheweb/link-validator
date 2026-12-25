@@ -1,3 +1,9 @@
+#### 0.5.3 December 25th 2026 ####
+
+**Bug Fixes:**
+- **Fixed false 404s from in-page anchor links** - a link that only carries a fragment or a query (`#install`, `?tab=cli`) was resolved against the page's directory instead of the page, so `#install` on `/docs/guide.html` was checked as `/docs/`. Sites with heading anchors or tables of contents got phantom folder URLs in the report, and `--strict` failed when the server had no index page for the folder ([#211](https://github.com/Aaronontheweb/link-validator/pull/211))
+- **Retried requests now count against the in-flight limit** - external requests retried after a 429 or timeout weren't counted when they started, so the crawler could exceed `MaxInflightRequests`. Retries now wait like new URLs when the crawler is busy ([#208](https://github.com/Aaronontheweb/link-validator/pull/208))
+
 #### 0.5.2 December 18th 2026 ####
 
 **Updates:**
